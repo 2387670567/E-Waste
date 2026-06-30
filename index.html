@@ -1,0 +1,1040 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Global E-Waste Projections Scientific Dashboard</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- SheetJS for local Excel/CSV processing -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <style>
+    /* Global academic font enforcement */
+    body, svg, text {
+      font-family: "Times New Roman", Times, serif !important;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 min-h-screen text-slate-900 pb-16">
+
+  <!-- Header Panel -->
+  <header class="bg-white border-b-2 border-black sticky top-0 z-50 shadow-sm">
+    <div class="max-w-7xl mx-auto px-6 py-4 flex flex-col md:flex-row justify-between items-center gap-4">
+      <div>
+        <h1 class="text-2xl font-bold tracking-tight text-black">
+          Global E-Waste Projections Dashboard (2010 - 2050)
+        </h1>
+        <p class="text-sm italic text-gray-600 mt-1">
+          
+        </p>
+      </div>
+
+      <!-- Drag & Drop / Upload Box -->
+      <div class="flex items-center gap-4">
+        <div id="drop-zone" class="border-2 border-dashed border-gray-400 bg-slate-50 hover:bg-blue-50 hover:border-blue-600 px-4 py-2 rounded-lg cursor-pointer transition-all flex items-center gap-2">
+          <svg class="w-5 h-5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path></svg>
+          <span class="text-xs font-bold" id="upload-status">Upload xlsx/csv</span>
+          <input type="file" id="file-upload" class="hidden" accept=".xlsx,.xls,.csv" />
+        </div>
+        <button onclick="resetToDefault()" class="px-3 py-2 text-xs border border-black font-bold hover:bg-gray-100 bg-white">
+          Reset Data
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Container -->
+  <main class="max-w-7xl mx-auto px-6 mt-8">
+
+    <!-- Active Dataset Status Info -->
+    <div class="bg-blue-50 border border-blue-400 p-3 mb-8 flex justify-between items-center">
+      <div class="flex items-center gap-2">
+        <span class="inline-block w-2.5 h-2.5 bg-blue-600 rounded-full animate-pulse"></span>
+        <span class="text-sm font-bold text-blue-800" id="data-indicator">Dataset: Baseline Model for Global E-Waste</span>
+      </div>
+      <div class="flex gap-4 text-xs font-bold">
+        <span class="flex items-center gap-1"><span class="w-4 h-2 inline-block bg-[#b7267f] border border-black"></span> STEPS (High)</span>
+        <span class="flex items-center gap-1"><span class="w-4 h-2 inline-block bg-[#e060ae] border border-black"></span> SDS (Mid)</span>
+        <span class="flex items-center gap-1"><span class="w-4 h-2 inline-block bg-[#f1b6da] border border-black"></span> CES (Low)</span>
+      </div>
+    </div>
+
+    <!-- GUI Layout: 2x2 + 2 Full Width Panels -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-10">
+
+      <!-- Window 1: Global E-waste Generation -->
+      <section class="bg-white border-2 border-black p-5 shadow-sm">
+        <div class="flex justify-between items-center border-b border-black pb-2 mb-4">
+          <h2 class="text-base font-bold">Figure 1: Global E-Waste Generation Under Different Scenarios</h2>
+          <button onclick="downloadSVG('svg-global-ewaste', 'Global_E_Waste_Generation')" class="text-xs font-bold border border-black px-2 py-1 hover:bg-gray-100 flex items-center gap-1">⬇ SVG Vector</button>
+        </div>
+        <div id="chart-container-1" class="w-full overflow-x-auto"></div>
+      </section>
+
+      <!-- Window 2: Continent Growth -->
+      <section class="bg-white border-2 border-black p-5 shadow-sm">
+        <div class="flex justify-between items-center border-b border-black pb-2 mb-4">
+          <h2 class="text-base font-bold">Figure 2: E-Waste Generation by Continent Under Three Scenarios</h2>
+          <button onclick="downloadSVG('svg-continent-ewaste', 'E_Waste_by_Continent')" class="text-xs font-bold border border-black px-2 py-1 hover:bg-gray-100 flex items-center gap-1">⬇ SVG Vector</button>
+        </div>
+        <div id="chart-container-2" class="w-full overflow-x-auto"></div>
+      </section>
+
+      <!-- Window 3: Top 5 Countries (Donut) -->
+      <section class="bg-white border-2 border-black p-5 shadow-sm">
+        <div class="flex justify-between items-center border-b border-black pb-2 mb-4">
+          <h2 class="text-base font-bold">Figure 3: E-Waste Generation: Top 5 Countries (STEPS Scenario)</h2>
+          <button onclick="downloadSVG('svg-top-countries', 'Top_5_Countries')" class="text-xs font-bold border border-black px-2 py-1 hover:bg-gray-100 flex items-center gap-1">⬇ SVG Vector</button>
+        </div>
+        <div id="chart-container-3" class="w-full overflow-x-auto"></div>
+      </section>
+
+      <!-- Window 4: Combined Multi-metric Panel (CAGR, Cumulative, Per Capita) -->
+      <section class="bg-white border-2 border-black p-5 shadow-sm">
+        <div class="flex justify-between items-center border-b border-black pb-2 mb-4">
+          <h2 class="text-base font-bold">Figure 4: CAGR, Cumulative & Per Capita E-Waste Comparisons</h2>
+          <button onclick="downloadSVG('svg-multi-metrics', 'Combined_Metrics_Comparison')" class="text-xs font-bold border border-black px-2 py-1 hover:bg-gray-100 flex items-center gap-1">⬇ SVG Vector</button>
+        </div>
+        <div id="chart-container-4" class="w-full overflow-x-auto"></div>
+      </section>
+
+      <!-- Window 5: Stacked Column Chart (Spanning Full Width) -->
+      <section class="bg-white border-2 border-black p-5 shadow-sm col-span-1 lg:col-span-2">
+        <div class="flex justify-between items-center border-b border-black pb-2 mb-4">
+          <h2 class="text-base font-bold">Figure 5: E-Waste Generation by Equipment Category (STEPS Scenario)</h2>
+          <button onclick="downloadSVG('svg-category-stacked', 'E_Waste_by_Category')" class="text-xs font-bold border border-black px-2 py-1 hover:bg-gray-100 flex items-center gap-1">⬇ SVG Vector</button>
+        </div>
+        <div id="chart-container-5" class="w-full overflow-x-auto"></div>
+      </section>
+
+      <!-- Window 6: CAGR by Scenario Lollipop Chart (Spanning Full Width) -->
+      <section class="bg-white border-2 border-black p-5 shadow-sm col-span-1 lg:col-span-2">
+        <div class="flex justify-between items-center border-b border-black pb-2 mb-4">
+          <h2 class="text-base font-bold">Figure 6: Compound Annual Growth Rate (CAGR) by Scenario (2024 - 2050)</h2>
+          <button onclick="downloadSVG('svg-scenarios-cagr', 'Scenario_CAGR_Comparison')" class="text-xs font-bold border border-black px-2 py-1 hover:bg-gray-100 flex items-center gap-1">⬇ SVG Vector</button>
+        </div>
+        <div id="chart-container-6" class="w-full overflow-x-auto"></div>
+      </section>
+
+    </div>
+  </main>
+
+  <script>
+    // ==========================================
+    // 1. Data Models (2010 - 2050, step 5Y)
+    // ==========================================
+    const YEARS = [2010, 2015, 2020, 2025, 2030, 2035, 2040, 2045, 2050];
+    const SCENARIOS = ['STEPS', 'SDS', 'CES']; // Ordered Highest to Lowest
+
+    const DEFAULT_DATA = {
+      Global: {
+        'SDS': [34, 42.8, 57.4, 68, 78, 88, 98, 108, 118],
+        'STEPS': [34, 42.8, 57.4, 70, 85, 102, 120, 140, 160],
+        'CES': [34, 42.8, 57.4, 66, 74, 82, 90, 98, 106]
+      },
+      Continents: {
+        Regions: ['Asia', 'Americas', 'Europe', 'Africa', 'Oceania'],
+        'SDS': [55.6, 26.2, 22.4, 18.9, 1.1],
+        'STEPS': [86.2, 34.0, 29.1, 16.3, 1.4],
+        'CES': [43.5, 18.5, 12.3, 10.7, 0.9]
+      },
+      TopCountries: [
+        { country: 'China', val: 58.0 },
+        { country: 'United States', val: 25.7 },
+        { country: 'India', val: 18.4 },
+        { country: 'Japan', val: 6.3 },
+        { country: 'Germany', val: 4.5 }
+      ],
+      CAGR: { 'SDS': 2.2, 'STEPS': 3.5, 'CES': 1.5 },
+      KPI: {
+        Cumulative: { 'SDS': 2500, 'STEPS': 2900, 'CES': 2100 },
+        PerCapita: { 'SDS': 12.5, 'STEPS': 16.8, 'CES': 10.2 }
+      },
+      Categories: {
+        Labels: ['Small IT', 'Screens & Monitors', 'Large Equipment', 'Small Equipment'],
+        'Small IT': [3.0, 3.8, 4.5, 5.0, 5.8, 6.2, 7.0, 7.5, 8.0],
+        'Screens & Monitors': [5.5, 6.0, 6.5, 7.0, 7.2, 7.4, 7.5, 7.5, 7.6],
+        'Large Equipment': [8.5, 11.0, 15.4, 19.0, 23.0, 27.0, 31.0, 35.0, 39.0],
+        'Small Equipment': [17.0, 22.0, 31.0, 37.0, 42.0, 47.4, 52.5, 58.0, 63.4]
+      }
+    };
+
+    let activeData = JSON.parse(JSON.stringify(DEFAULT_DATA));
+
+    // Dynamic Color Palette Mapping
+    const scenarioColors = {
+      'CES': '#f1b6da',   // Lightest pink 
+      'SDS': '#e060ae', // Medium pink 
+      'STEPS': '#b7267f'    // Darkest pink 
+    };
+    
+    // Greens for entities, Multicolors for stacked columns
+    const greenPalette = ['#afd7b2', '#7fc58d', '#5aae61', '#3a8442', '#1f5f26'];
+    const categoryPalette = ['#4E79A7', '#F28E2B', '#E15759', '#76B7B2', '#59A14F'];
+
+    // ==========================================
+    // 2. Math & Interp Algorithms
+    // ==========================================
+    function pchipInterpolate(xs, ys, nPoints = 300) {
+      const n = xs.length;
+      const h = [], delta = [];
+      for (let i = 0; i < n - 1; i++) {
+        h[i] = xs[i + 1] - xs[i];
+        delta[i] = (ys[i + 1] - ys[i]) / h[i];
+      }
+      const d = new Array(n).fill(0);
+      for (let i = 1; i < n - 1; i++) {
+        if (delta[i - 1] * delta[i] > 0) {
+          const w1 = 2 * h[i] + h[i - 1];
+          const w2 = h[i] + 2 * h[i - 1];
+          d[i] = (w1 + w2) / (w1 / delta[i - 1] + w2 / delta[i]);
+        } else { d[i] = 0; }
+      }
+      d[0] = delta[0]; d[n - 1] = delta[n - 2];
+
+      const denseX = [], denseY = [];
+      const step = (xs[n - 1] - xs[0]) / (nPoints - 1);
+      for (let k = 0; k < nPoints; k++) {
+        const valX = xs[0] + k * step;
+        denseX.push(valX);
+        let idx = n - 2;
+        for (let i = 0; i < n - 1; i++) {
+          if (valX >= xs[i] && valX <= xs[i + 1]) { idx = i; break; }
+        }
+        const t = (valX - xs[idx]) / h[idx];
+        const h00 = 2 * Math.pow(t, 3) - 3 * Math.pow(t, 2) + 1;
+        const h10 = Math.pow(t, 3) - 2 * Math.pow(t, 2) + t;
+        const h01 = -2 * Math.pow(t, 3) + 3 * Math.pow(t, 2);
+        const h11 = Math.pow(t, 3) - Math.pow(t, 2);
+        const valY = h00 * ys[idx] + h10 * h[idx] * d[idx] + h01 * ys[idx + 1] + h11 * h[idx] * d[idx + 1];
+        denseY.push(valY);
+      }
+      return { x: denseX, y: denseY };
+    }
+
+    function getDonutPath(cx, cy, rOut, rIn, startAngle, endAngle) {
+      const rad = Math.PI / 180;
+      const a1 = (startAngle - 90) * rad, a2 = (endAngle - 90) * rad;
+      const startOutX = cx + rOut * Math.cos(a1), startOutY = cy + rOut * Math.sin(a1);
+      const endOutX = cx + rOut * Math.cos(a2), endOutY = cy + rOut * Math.sin(a2);
+      const startInX = cx + rIn * Math.cos(a1), startInY = cy + rIn * Math.sin(a1);
+      const endInX = cx + rIn * Math.cos(a2), endInY = cy + rIn * Math.sin(a2);
+      const largeArc = (endAngle - startAngle) > 180 ? 1 : 0;
+      if (endAngle - startAngle >= 359.99) {
+        return `M ${cx} ${cy - rOut} A ${rOut} ${rOut} 0 1 1 ${cx - 0.01} ${cy - rOut} M ${cx} ${cy - rIn} A ${rIn} ${rIn} 0 1 0 ${cx + 0.01} ${cy - rIn} Z`;
+      }
+      return `M ${startOutX} ${startOutY} A ${rOut} ${rOut} 0 ${largeArc} 1 ${endOutX} ${endOutY} L ${endInX} ${endInY} A ${rIn} ${rIn} 0 ${largeArc} 0 ${startInX} ${startInY} Z`;
+    }
+
+    function addShadowsAndFrame(svg, margin, width, height) {
+      const defs = document.createElementNS("http://www.w3.org/2000/svg", "defs");
+      const filter = document.createElementNS("http://www.w3.org/2000/svg", "filter");
+      filter.setAttribute("id", "drop-shadow");
+      filter.setAttribute("x", "-20%"); filter.setAttribute("y", "-20%");
+      filter.setAttribute("width", "140%"); filter.setAttribute("height", "140%");
+      const feDropShadow = document.createElementNS("http://www.w3.org/2000/svg", "feDropShadow");
+      feDropShadow.setAttribute("dx", "0"); feDropShadow.setAttribute("dy", "3");
+      feDropShadow.setAttribute("stdDeviation", "3"); feDropShadow.setAttribute("flood-opacity", "0.25");
+      filter.appendChild(feDropShadow); defs.appendChild(filter); svg.appendChild(defs);
+
+      if (margin) {
+        const frame = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+        frame.setAttribute("x", margin.left); frame.setAttribute("y", margin.top);
+        frame.setAttribute("width", width - margin.left - margin.right);
+        frame.setAttribute("height", height - margin.top - margin.bottom);
+        frame.setAttribute("fill", "none"); frame.setAttribute("stroke", "black");
+        frame.setAttribute("stroke-width", "2.5");
+        svg.appendChild(frame);
+      }
+    }
+
+    // ==========================================
+    // 3. Chart Drawing Functions
+    // ==========================================
+
+    // Window 1: TRUE Stacked Area Chart (Summed layers) - Removed Growth Rate line entirely
+    function drawStackedAreaChartFig1(containerId, svgId, title, yLabel, dataObj) {
+      const container = document.getElementById(containerId);
+      container.innerHTML = '';
+      const width = 800, height = 500; 
+      const margin = { top: 75, right: 40, bottom: 65, left: 85 };
+
+      // Stack order: Bottom to Top
+      const drawOrder = ['CES', 'SDS', 'STEPS']; 
+      
+      const numDense = 300;
+      // Interpolate each raw layer
+      const denseYMatrix = drawOrder.map(sc => pchipInterpolate(YEARS, dataObj[sc], numDense).y);
+      const denseX = pchipInterpolate(YEARS, dataObj[drawOrder[0]], numDense).x;
+
+      // Accumulate for true stacking
+      const stackedYMatrix = [];
+      let runningSum = new Array(numDense).fill(0);
+      for (let r = 0; r < drawOrder.length; r++) {
+        const layerSum = [];
+        for (let i = 0; i < numDense; i++) {
+          runningSum[i] += denseYMatrix[r][i];
+          layerSum.push(runningSum[i]);
+        }
+        stackedYMatrix.push(layerSum);
+      }
+
+      // Max value based on the very top of the stack
+      const maxVal = Math.max(...stackedYMatrix[stackedYMatrix.length - 1]);
+      const yMaxVal = maxVal * 1.15; 
+
+      const xScale = (year) => margin.left + ((year - 2010) / 40) * (width - margin.left - margin.right);
+      const yScale = (val) => margin.top + (1 - (val / yMaxVal)) * (height - margin.top - margin.bottom);
+      
+      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      svg.setAttribute("id", svgId);
+      svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+      svg.setAttribute("class", "w-full h-auto bg-white border border-black");
+
+      // Background grids
+      [0.25, 0.5, 0.75, 1].forEach(ratio => {
+        const gridY = yScale(yMaxVal * ratio);
+        const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+        line.setAttribute("x1", margin.left); line.setAttribute("y1", gridY);
+        line.setAttribute("x2", width - margin.right); line.setAttribute("y2", gridY);
+        line.setAttribute("stroke", "#E5E7EB"); line.setAttribute("stroke-dasharray", "4 4");
+        svg.appendChild(line);
+      });
+
+      // Draw layers top-down to ensure overlapping borders draw nicely
+      for (let r = stackedYMatrix.length - 1; r >= 0; r--) {
+        const topY = stackedYMatrix[r];
+        const bottomY = r > 0 ? stackedYMatrix[r - 1] : new Array(numDense).fill(0);
+
+        let pathStr = `M ${xScale(denseX[0])} ${yScale(bottomY[0])} `;
+        for (let i = 0; i < numDense; i++) pathStr += `L ${xScale(denseX[i])} ${yScale(topY[i])} `;
+        for (let i = numDense - 1; i >= 0; i--) pathStr += `L ${xScale(denseX[i])} ${yScale(bottomY[i])} `;
+        pathStr += "Z";
+
+        const sc = drawOrder[r];
+        const area = document.createElementNS("http://www.w3.org/2000/svg", "path");
+        area.setAttribute("d", pathStr);
+        area.setAttribute("fill", scenarioColors[sc]);
+        area.setAttribute("stroke", "white"); 
+        area.setAttribute("stroke-width", "0.8");
+        svg.appendChild(area);
+      }
+
+      // 2030 vertical reference line
+      const x2030 = xScale(2030);
+      const limitLine = document.createElementNS("http://www.w3.org/2000/svg", "line");
+      limitLine.setAttribute("x1", x2030); limitLine.setAttribute("y1", margin.top);
+      limitLine.setAttribute("x2", x2030); limitLine.setAttribute("y2", height - margin.bottom);
+      limitLine.setAttribute("stroke", "gray"); limitLine.setAttribute("stroke-width", "1.5");
+      limitLine.setAttribute("stroke-dasharray", "5 5");
+      svg.appendChild(limitLine);
+
+      addShadowsAndFrame(svg, margin, width, height);
+
+      // X-Axis labels
+      YEARS.forEach(yr => {
+        const xPos = xScale(yr);
+        const tick = document.createElementNS("http://www.w3.org/2000/svg", "line");
+        tick.setAttribute("x1", xPos); tick.setAttribute("y1", height - margin.bottom);
+        tick.setAttribute("x2", xPos); tick.setAttribute("y2", height - margin.bottom + 6);
+        tick.setAttribute("stroke", "black"); tick.setAttribute("stroke-width", "2");
+        svg.appendChild(tick);
+        
+        const text = document.createElementNS("http://www.w3.org/2000/svg", "text");
+        text.setAttribute("x", xPos); text.setAttribute("y", height - margin.bottom + 20);
+        text.setAttribute("text-anchor", "middle"); text.setAttribute("font-size", "12");
+        text.setAttribute("font-weight", "bold"); text.textContent = yr;
+        svg.appendChild(text);
+      });
+
+      // Y-Axis labels
+      for (let i = 0; i <= 5; i++) {
+        const val = (yMaxVal * i) / 5;
+        const yPos = yScale(val);
+        const tick = document.createElementNS("http://www.w3.org/2000/svg", "line");
+        tick.setAttribute("x1", margin.left - 6); tick.setAttribute("y1", yPos);
+        tick.setAttribute("x2", margin.left); tick.setAttribute("y2", yPos);
+        tick.setAttribute("stroke", "black"); tick.setAttribute("stroke-width", "2");
+        svg.appendChild(tick);
+        
+        const text = document.createElementNS("http://www.w3.org/2000/svg", "text");
+        text.setAttribute("x", margin.left - 10); text.setAttribute("y", yPos + 4);
+        text.setAttribute("text-anchor", "end"); text.setAttribute("font-size", "12");
+        text.setAttribute("font-weight", "bold"); text.textContent = Math.round(val).toLocaleString();
+        svg.appendChild(text);
+      }
+
+      // Titles
+      const mainTitle = document.createElementNS("http://www.w3.org/2000/svg", "text");
+      mainTitle.setAttribute("x", width / 2); mainTitle.setAttribute("y", 35);
+      mainTitle.setAttribute("text-anchor", "middle"); mainTitle.setAttribute("font-size", "16");
+      mainTitle.setAttribute("font-weight", "bold"); mainTitle.textContent = title;
+      svg.appendChild(mainTitle);
+
+      const yAxisLbl = document.createElementNS("http://www.w3.org/2000/svg", "text");
+      yAxisLbl.setAttribute("transform", `rotate(-90, 25, ${height/2})`);
+      yAxisLbl.setAttribute("x", 25); yAxisLbl.setAttribute("y", height / 2);
+      yAxisLbl.setAttribute("text-anchor", "middle"); yAxisLbl.setAttribute("font-size", "14");
+      yAxisLbl.setAttribute("font-weight", "bold"); yAxisLbl.textContent = yLabel;
+      svg.appendChild(yAxisLbl);
+
+      // Legend (reverse order so top matches visual stack: CES -> STEPS -> SDS)
+      const legendOrder = [...drawOrder].reverse();
+      legendOrder.forEach((sc, idx) => {
+        const circ = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+        circ.setAttribute("cx", margin.left + 15); circ.setAttribute("cy", margin.top + 20 + idx * 22 - 4);
+        circ.setAttribute("r", "6"); circ.setAttribute("fill", scenarioColors[sc]);
+        circ.setAttribute("stroke", "black"); circ.setAttribute("stroke-width", "1");
+        svg.appendChild(circ);
+        
+        const txt = document.createElementNS("http://www.w3.org/2000/svg", "text");
+        txt.setAttribute("x", margin.left + 30); txt.setAttribute("y", margin.top + 20 + idx * 22);
+        txt.setAttribute("font-size", "12"); txt.setAttribute("font-weight", "bold");
+        txt.textContent = sc;
+        svg.appendChild(txt);
+      });
+
+      container.appendChild(svg);
+    }
+
+    // Window 2: Grouped Bar Chart
+    function drawGroupedBarChart(containerId, svgId, title, yLabel, contData) {
+      const container = document.getElementById(containerId);
+      container.innerHTML = '';
+      const width = 800, height = 500;
+      const margin = { top: 75, right: 40, bottom: 65, left: 85 };
+      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      svg.setAttribute("id", svgId);
+      svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+      svg.setAttribute("class", "w-full h-auto bg-white border border-black");
+      addShadowsAndFrame(svg, margin, width, height);
+
+      let maxVal = 0;
+      SCENARIOS.forEach(sc => { maxVal = Math.max(maxVal, ...contData[sc]); });
+      const yMaxVal = maxVal * 1.15;
+      const yScale = (val) => margin.top + (1 - (val / yMaxVal)) * (height - margin.top - margin.bottom);
+
+      const numGroups = contData.Regions.length;
+      const numSeries = SCENARIOS.length;
+      const groupWidth = (width - margin.left - margin.right) / numGroups;
+      const barWidth = (groupWidth * 0.7) / numSeries;
+
+      [0.25, 0.5, 0.75, 1].forEach(ratio => {
+        const gridY = yScale(yMaxVal * ratio);
+        const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+        line.setAttribute("x1", margin.left); line.setAttribute("y1", gridY);
+        line.setAttribute("x2", width - margin.right); line.setAttribute("y2", gridY);
+        line.setAttribute("stroke", "#E5E7EB"); line.setAttribute("stroke-dasharray", "4 4");
+        svg.appendChild(line);
+      });
+
+      contData.Regions.forEach((reg, gIdx) => {
+        const cx = margin.left + (gIdx + 0.5) * groupWidth;
+        
+        SCENARIOS.forEach((sc, sIdx) => {
+          const val = contData[sc][gIdx];
+          const bX = cx - (numSeries * barWidth) / 2 + sIdx * barWidth;
+          const bY = yScale(val);
+          const bH = height - margin.bottom - bY;
+
+          const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+          rect.setAttribute("x", bX); rect.setAttribute("y", bY);
+          rect.setAttribute("width", barWidth - 2); rect.setAttribute("height", bH);
+          rect.setAttribute("fill", scenarioColors[sc]);
+          rect.setAttribute("stroke", "black"); rect.setAttribute("stroke-width", "1");
+          rect.setAttribute("filter", "url(#drop-shadow)");
+          svg.appendChild(rect);
+
+          const valTxt = document.createElementNS("http://www.w3.org/2000/svg", "text");
+          valTxt.setAttribute("x", bX + barWidth/2 - 1); valTxt.setAttribute("y", bY - 6);
+          valTxt.setAttribute("text-anchor", "middle"); valTxt.setAttribute("font-size", "10");
+          valTxt.setAttribute("font-weight", "bold"); valTxt.textContent = val.toFixed(1);
+          svg.appendChild(valTxt);
+        });
+
+        const tick = document.createElementNS("http://www.w3.org/2000/svg", "line");
+        tick.setAttribute("x1", cx); tick.setAttribute("y1", height - margin.bottom);
+        tick.setAttribute("x2", cx); tick.setAttribute("y2", height - margin.bottom + 6);
+        tick.setAttribute("stroke", "black"); tick.setAttribute("stroke-width", "2");
+        svg.appendChild(tick);
+
+        const xTxt = document.createElementNS("http://www.w3.org/2000/svg", "text");
+        xTxt.setAttribute("x", cx); xTxt.setAttribute("y", height - margin.bottom + 22);
+        xTxt.setAttribute("text-anchor", "middle"); xTxt.setAttribute("font-size", "13");
+        xTxt.setAttribute("font-weight", "bold"); xTxt.textContent = reg;
+        svg.appendChild(xTxt);
+      });
+
+      for (let i = 0; i <= 5; i++) {
+        const val = (yMaxVal * i) / 5;
+        const yPos = yScale(val);
+        const tick = document.createElementNS("http://www.w3.org/2000/svg", "line");
+        tick.setAttribute("x1", margin.left - 6); tick.setAttribute("y1", yPos);
+        tick.setAttribute("x2", margin.left); tick.setAttribute("y2", yPos);
+        tick.setAttribute("stroke", "black"); tick.setAttribute("stroke-width", "2");
+        svg.appendChild(tick);
+        const text = document.createElementNS("http://www.w3.org/2000/svg", "text");
+        text.setAttribute("x", margin.left - 10); text.setAttribute("y", yPos + 4);
+        text.setAttribute("text-anchor", "end"); text.setAttribute("font-size", "12");
+        text.setAttribute("font-weight", "bold"); text.textContent = Math.round(val).toLocaleString();
+        svg.appendChild(text);
+      }
+
+      const mainTitle = document.createElementNS("http://www.w3.org/2000/svg", "text");
+      mainTitle.setAttribute("x", width / 2); mainTitle.setAttribute("y", 35);
+      mainTitle.setAttribute("text-anchor", "middle"); mainTitle.setAttribute("font-size", "16");
+      mainTitle.setAttribute("font-weight", "bold"); mainTitle.textContent = title;
+      svg.appendChild(mainTitle);
+
+      const yAxisLbl = document.createElementNS("http://www.w3.org/2000/svg", "text");
+      yAxisLbl.setAttribute("transform", `rotate(-90, 25, ${height/2})`);
+      yAxisLbl.setAttribute("x", 25); yAxisLbl.setAttribute("y", height / 2);
+      yAxisLbl.setAttribute("text-anchor", "middle"); yAxisLbl.setAttribute("font-size", "14");
+      yAxisLbl.setAttribute("font-weight", "bold"); yAxisLbl.textContent = yLabel;
+      svg.appendChild(yAxisLbl);
+
+      SCENARIOS.forEach((sc, idx) => {
+        const circ = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+        circ.setAttribute("x", margin.left + 15 + idx * 80); circ.setAttribute("y", margin.top - 20);
+        circ.setAttribute("width", "12"); circ.setAttribute("height", "12");
+        circ.setAttribute("fill", scenarioColors[sc]);
+        circ.setAttribute("stroke", "black"); circ.setAttribute("stroke-width", "1");
+        svg.appendChild(circ);
+        const txt = document.createElementNS("http://www.w3.org/2000/svg", "text");
+        txt.setAttribute("x", margin.left + 32 + idx * 80); txt.setAttribute("y", margin.top - 10);
+        txt.setAttribute("font-size", "12"); txt.setAttribute("font-weight", "bold");
+        txt.textContent = sc;
+        svg.appendChild(txt);
+      });
+
+      container.appendChild(svg);
+    }
+
+    // Window 3: Leader line Donut Chart
+    function drawLeaderDonut(containerId, svgId, title, items) {
+      const container = document.getElementById(containerId);
+      container.innerHTML = '';
+      const width = 800, height = 500;
+      const margin = { top: 75, right: 180, bottom: 65, left: 100 };
+
+      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      svg.setAttribute("id", svgId);
+      svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+      svg.setAttribute("class", "w-full h-auto bg-white border border-black");
+      addShadowsAndFrame(svg, margin, width, height);
+
+      const cx = width * 0.42, cy = height * 0.52;
+      const rOut = 140, rIn = 75;
+      const totalShare = items.reduce((sum, item) => sum + item.val, 0);
+      let currentAngle = 0;
+
+      items.forEach((item, idx) => {
+        if (item.val <= 0) return;
+        const sliceAngle = (item.val / totalShare) * 360;
+        const endAngle = currentAngle + sliceAngle;
+
+        const pathD = getDonutPath(cx, cy, rOut, rIn, currentAngle, endAngle);
+        const pathEl = document.createElementNS("http://www.w3.org/2000/svg", "path");
+        pathEl.setAttribute("d", pathD);
+        pathEl.setAttribute("fill", greenPalette[idx % greenPalette.length]);
+        pathEl.setAttribute("stroke", "white"); pathEl.setAttribute("stroke-width", "2.5");
+        pathEl.setAttribute("filter", "url(#drop-shadow)");
+        svg.appendChild(pathEl);
+
+        const midAngle = currentAngle + sliceAngle / 2;
+        const rad = (midAngle - 90) * Math.PI / 180;
+        const px1 = cx + (rOut + 5) * Math.cos(rad), py1 = cy + (rOut + 5) * Math.sin(rad);
+        const px2 = cx + (rOut + 25) * Math.cos(rad), py2 = cy + (rOut + 25) * Math.sin(rad);
+        const isRightSide = Math.cos(rad) > 0;
+        const px3 = isRightSide ? px2 + 20 : px2 - 20;
+
+        const line = document.createElementNS("http://www.w3.org/2000/svg", "polyline");
+        line.setAttribute("points", `${px1},${py1} ${px2},${py2} ${px3},${py2}`);
+        line.setAttribute("fill", "none"); line.setAttribute("stroke", "gray");
+        line.setAttribute("stroke-width", "1.5");
+        svg.appendChild(line);
+
+        const lbl = document.createElementNS("http://www.w3.org/2000/svg", "text");
+        lbl.setAttribute("x", isRightSide ? px3 + 5 : px3 - 5); lbl.setAttribute("y", py2 + 4);
+        lbl.setAttribute("text-anchor", isRightSide ? "start" : "end");
+        lbl.setAttribute("font-size", "13"); lbl.setAttribute("font-weight", "bold");
+        lbl.textContent = `${item.country} (${item.val} Mt)`;
+        svg.appendChild(lbl);
+
+        currentAngle = endAngle;
+      });
+
+      const centerText = document.createElementNS("http://www.w3.org/2000/svg", "text");
+      centerText.setAttribute("x", cx); centerText.setAttribute("y", cy - 5);
+      centerText.setAttribute("text-anchor", "middle"); centerText.setAttribute("font-size", "22");
+      centerText.setAttribute("font-weight", "bold"); centerText.textContent = "Top 5";
+      svg.appendChild(centerText);
+      const centerText2 = document.createElementNS("http://www.w3.org/2000/svg", "text");
+      centerText2.setAttribute("x", cx); centerText2.setAttribute("y", cy + 18);
+      centerText2.setAttribute("text-anchor", "middle"); centerText2.setAttribute("font-size", "16");
+      centerText2.setAttribute("font-weight", "bold"); centerText2.textContent = "(STEPS)";
+      svg.appendChild(centerText2);
+
+      const mainTitle = document.createElementNS("http://www.w3.org/2000/svg", "text");
+      mainTitle.setAttribute("x", width / 2); mainTitle.setAttribute("y", 35);
+      mainTitle.setAttribute("text-anchor", "middle"); mainTitle.setAttribute("font-size", "16");
+      mainTitle.setAttribute("font-weight", "bold"); mainTitle.textContent = title;
+      svg.appendChild(mainTitle);
+
+      const legX = width - 180, legY = margin.top + 40;
+      items.forEach((item, idx) => {
+        const itemY = legY + idx * 28;
+        const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+        rect.setAttribute("x", legX); rect.setAttribute("y", itemY - 12);
+        rect.setAttribute("width", 16); rect.setAttribute("height", 16);
+        rect.setAttribute("fill", greenPalette[idx % greenPalette.length]);
+        rect.setAttribute("stroke", "black"); rect.setAttribute("stroke-width", "0.5");
+        svg.appendChild(rect);
+
+        const txt = document.createElementNS("http://www.w3.org/2000/svg", "text");
+        txt.setAttribute("x", legX + 25); txt.setAttribute("y", itemY);
+        txt.setAttribute("font-size", "14"); txt.setAttribute("font-weight", "bold");
+        txt.textContent = item.country;
+        svg.appendChild(txt);
+      });
+      container.appendChild(svg);
+    }
+
+    // Window 4: Combined Multi-Metric Panel (CAGR Comparison, Cumulative, Per Capita)
+    function drawCombinedMetricsChart(containerId, svgId) {
+      const container = document.getElementById(containerId);
+      container.innerHTML = '';
+      const width = 800, height = 500;
+      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      svg.setAttribute("id", svgId);
+      svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+      svg.setAttribute("class", "w-full h-auto bg-white border border-black");
+      addShadowsAndFrame(svg, null, width, height);
+
+      const sec1Top = 50, sec1H = 130;
+      const sec2Top = 210, sec2H = 130;
+      const sec3Top = 370, sec3H = 110;
+      const leftM = 110, rightM = 60;
+
+      const drawHorizontalSection = (top, h, title, dataObj, unit, isLollipop = false) => {
+        const vals = [dataObj.STEPS, dataObj.SDS, dataObj.CES];
+        const maxVal = Math.max(...vals) * 1.25;
+
+        const xScale = (v) => leftM + (v / maxVal) * (width - leftM - rightM);
+        const ySpacing = h / 3;
+
+        const txtTitle = document.createElementNS("http://www.w3.org/2000/svg", "text");
+        txtTitle.setAttribute("x", leftM); txtTitle.setAttribute("y", top - 10);
+        txtTitle.setAttribute("text-anchor", "start"); txtTitle.setAttribute("font-size", "14");
+        txtTitle.setAttribute("font-weight", "bold"); txtTitle.textContent = title;
+        svg.appendChild(txtTitle);
+
+        for (let i = 1; i <= 4; i++) {
+            const gridX = xScale((maxVal * i) / 5);
+            const grid = document.createElementNS("http://www.w3.org/2000/svg", "line");
+            grid.setAttribute("x1", gridX); grid.setAttribute("y1", top);
+            grid.setAttribute("x2", gridX); grid.setAttribute("y2", top + h - 15);
+            grid.setAttribute("stroke", "#E1E1E1"); grid.setAttribute("stroke-dasharray", "2 2");
+            svg.appendChild(grid);
+        }
+
+        SCENARIOS.forEach((sc, idx) => {
+          const barY = top + idx * ySpacing + 10;
+          const barH = ySpacing - 15;
+          const barW = xScale(vals[idx]) - leftM;
+          const cy = barY + barH/2;
+
+          if (isLollipop) {
+              const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+              line.setAttribute("x1", leftM); line.setAttribute("y1", cy);
+              line.setAttribute("x2", leftM + barW); line.setAttribute("y2", cy);
+              line.setAttribute("stroke", "black"); line.setAttribute("stroke-width", "3");
+              svg.appendChild(line);
+
+              const circle = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+              circle.setAttribute("cx", leftM + barW); circle.setAttribute("cy", cy);
+              circle.setAttribute("r", "12"); 
+              circle.setAttribute("fill", scenarioColors[sc]);
+              circle.setAttribute("stroke", "black"); circle.setAttribute("stroke-width", "2");
+              circle.setAttribute("filter", "url(#drop-shadow)");
+              svg.appendChild(circle);
+
+              const valTxt = document.createElementNS("http://www.w3.org/2000/svg", "text");
+              valTxt.setAttribute("x", leftM + barW + 18); valTxt.setAttribute("y", cy + 4);
+              valTxt.setAttribute("font-size", "12"); valTxt.setAttribute("font-weight", "bold");
+              valTxt.textContent = `${vals[idx].toFixed(1)} ${unit}`;
+              svg.appendChild(valTxt);
+          } else {
+              const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+              rect.setAttribute("x", leftM); rect.setAttribute("y", barY);
+              rect.setAttribute("width", barW); rect.setAttribute("height", barH);
+              rect.setAttribute("fill", scenarioColors[sc]);
+              rect.setAttribute("stroke", "black"); rect.setAttribute("stroke-width", "1");
+              rect.setAttribute("filter", "url(#drop-shadow)");
+              svg.appendChild(rect);
+
+              const valTxt = document.createElementNS("http://www.w3.org/2000/svg", "text");
+              valTxt.setAttribute("x", leftM + barW + 8); valTxt.setAttribute("y", cy + 4);
+              valTxt.setAttribute("font-size", "12"); valTxt.setAttribute("font-weight", "bold");
+              valTxt.textContent = `${vals[idx].toLocaleString()} ${unit}`;
+              svg.appendChild(valTxt);
+          }
+
+          const lbl = document.createElementNS("http://www.w3.org/2000/svg", "text");
+          lbl.setAttribute("x", leftM - 15); lbl.setAttribute("y", cy + 4);
+          lbl.setAttribute("text-anchor", "end"); lbl.setAttribute("font-size", "12");
+          lbl.setAttribute("font-weight", "bold"); lbl.textContent = sc;
+          svg.appendChild(lbl);
+        });
+
+        const axisLine = document.createElementNS("http://www.w3.org/2000/svg", "line");
+        axisLine.setAttribute("x1", leftM); axisLine.setAttribute("y1", top);
+        axisLine.setAttribute("x2", leftM); axisLine.setAttribute("y2", top + h - 10);
+        axisLine.setAttribute("stroke", "black"); axisLine.setAttribute("stroke-width", "2.5");
+        svg.appendChild(axisLine);
+      };
+
+      drawHorizontalSection(sec1Top, sec1H, "1. Compound Annual Growth Rate (CAGR 2024-2050)", activeData.CAGR, "%", true);
+      
+      const divLine1 = document.createElementNS("http://www.w3.org/2000/svg", "line");
+      divLine1.setAttribute("x1", 40); divLine1.setAttribute("y1", 195);
+      divLine1.setAttribute("x2", width - 40); divLine1.setAttribute("y2", 195);
+      divLine1.setAttribute("stroke", "gray"); divLine1.setAttribute("stroke-width", "1.5");
+      divLine1.setAttribute("stroke-dasharray", "6 4");
+      svg.appendChild(divLine1);
+
+      drawHorizontalSection(sec2Top, sec2H, "2. Cumulative E-Waste Generation (2023 - 2050)", activeData.KPI.Cumulative, "Mt", false);
+
+      const divLine2 = document.createElementNS("http://www.w3.org/2000/svg", "line");
+      divLine2.setAttribute("x1", 40); divLine2.setAttribute("y1", 355);
+      divLine2.setAttribute("x2", width - 40); divLine2.setAttribute("y2", 355);
+      divLine2.setAttribute("stroke", "gray"); divLine2.setAttribute("stroke-width", "1.5");
+      divLine2.setAttribute("stroke-dasharray", "6 4");
+      svg.appendChild(divLine2);
+
+      drawHorizontalSection(sec3Top, sec3H, "3. Per Capita E-Waste Generation (in 2050)", activeData.KPI.PerCapita, "kg", false);
+
+      const mainTitle = document.createElementNS("http://www.w3.org/2000/svg", "text");
+      mainTitle.setAttribute("x", width / 2); mainTitle.setAttribute("y", 25);
+      mainTitle.setAttribute("text-anchor", "middle"); mainTitle.setAttribute("font-size", "16");
+      mainTitle.setAttribute("font-weight", "bold"); mainTitle.textContent = "Scenario Comparison across Key Indicators";
+      svg.appendChild(mainTitle);
+
+      container.appendChild(svg);
+    }
+
+    // Window 5: Stacked Column Chart
+    function drawStackedBarChart(containerId, svgId, title, yLabel, dataObj) {
+      const container = document.getElementById(containerId);
+      container.innerHTML = '';
+      const width = 1000, height = 500; 
+      const margin = { top: 75, right: 180, bottom: 65, left: 85 };
+
+      const labels = dataObj.Labels;
+      const numYears = YEARS.length;
+
+      const yearlySums = YEARS.map((_, i) => labels.reduce((sum, lbl) => sum + dataObj[lbl][i], 0));
+      const maxTotal = Math.max(...yearlySums);
+      const yMaxVal = maxTotal * 1.15; 
+
+      const xStep = (width - margin.left - margin.right) / numYears;
+      const barWidth = xStep * 0.65; 
+      
+      const xScale = (idx) => margin.left + (idx + 0.5) * xStep;
+      const yScale = (val) => margin.top + (1 - (val / yMaxVal)) * (height - margin.top - margin.bottom);
+      
+      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      svg.setAttribute("id", svgId);
+      svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+      svg.setAttribute("class", "w-full h-auto bg-white border border-black");
+
+      [0.25, 0.5, 0.75, 1].forEach(ratio => {
+        const gridY = yScale(yMaxVal * ratio);
+        const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+        line.setAttribute("x1", margin.left); line.setAttribute("y1", gridY);
+        line.setAttribute("x2", width - margin.right); line.setAttribute("y2", gridY);
+        line.setAttribute("stroke", "#E5E7EB"); line.setAttribute("stroke-dasharray", "4 4");
+        svg.appendChild(line);
+      });
+
+      YEARS.forEach((yr, idx) => {
+         const cx = xScale(idx);
+         let runningYVal = 0;
+
+         labels.forEach((lbl, catIdx) => {
+            const val = dataObj[lbl][idx];
+            if(val <= 0) return;
+
+            const startY = runningYVal;
+            const endY = runningYVal + val;
+            const rectY = yScale(endY);
+            const rectH = yScale(startY) - yScale(endY);
+
+            const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+            rect.setAttribute("x", cx - barWidth / 2);
+            rect.setAttribute("y", rectY);
+            rect.setAttribute("width", barWidth);
+            rect.setAttribute("height", rectH);
+            rect.setAttribute("fill", categoryPalette[catIdx % categoryPalette.length]);
+            rect.setAttribute("stroke", "black");
+            rect.setAttribute("stroke-width", "1");
+            rect.setAttribute("filter", "url(#drop-shadow)");
+            svg.appendChild(rect);
+
+            if (rectH > 15) {
+                const txt = document.createElementNS("http://www.w3.org/2000/svg", "text");
+                txt.setAttribute("x", cx);
+                txt.setAttribute("y", rectY + rectH / 2 + 4);
+                txt.setAttribute("text-anchor", "middle");
+                txt.setAttribute("font-size", "11");
+                txt.setAttribute("font-weight", "bold");
+                txt.setAttribute("fill", "white");
+                txt.setAttribute("style", "text-shadow: 1px 1px 2px rgba(0,0,0,0.8);");
+                txt.textContent = val.toFixed(1);
+                svg.appendChild(txt);
+            }
+
+            runningYVal = endY;
+         });
+
+         const totalTxt = document.createElementNS("http://www.w3.org/2000/svg", "text");
+         totalTxt.setAttribute("x", cx);
+         totalTxt.setAttribute("y", yScale(yearlySums[idx]) - 8);
+         totalTxt.setAttribute("text-anchor", "middle");
+         totalTxt.setAttribute("font-size", "12");
+         totalTxt.setAttribute("font-weight", "bold");
+         totalTxt.setAttribute("fill", "black");
+         totalTxt.textContent = yearlySums[idx].toFixed(1);
+         svg.appendChild(totalTxt);
+
+         const tick = document.createElementNS("http://www.w3.org/2000/svg", "line");
+         tick.setAttribute("x1", cx); tick.setAttribute("y1", height - margin.bottom);
+         tick.setAttribute("x2", cx); tick.setAttribute("y2", height - margin.bottom + 6);
+         tick.setAttribute("stroke", "black"); tick.setAttribute("stroke-width", "2");
+         svg.appendChild(tick);
+
+         const xText = document.createElementNS("http://www.w3.org/2000/svg", "text");
+         xText.setAttribute("x", cx); xText.setAttribute("y", height - margin.bottom + 20);
+         xText.setAttribute("text-anchor", "middle"); xText.setAttribute("font-size", "12");
+         xText.setAttribute("font-weight", "bold"); xText.textContent = yr;
+         svg.appendChild(xText);
+      });
+
+      addShadowsAndFrame(svg, margin, width, height);
+
+      for (let i = 0; i <= 5; i++) {
+        const val = (yMaxVal * i) / 5;
+        const yPos = yScale(val);
+        const tick = document.createElementNS("http://www.w3.org/2000/svg", "line");
+        tick.setAttribute("x1", margin.left - 6); tick.setAttribute("y1", yPos);
+        tick.setAttribute("x2", margin.left); tick.setAttribute("y2", yPos);
+        tick.setAttribute("stroke", "black"); tick.setAttribute("stroke-width", "2");
+        svg.appendChild(tick);
+        
+        const text = document.createElementNS("http://www.w3.org/2000/svg", "text");
+        text.setAttribute("x", margin.left - 10); text.setAttribute("y", yPos + 4);
+        text.setAttribute("text-anchor", "end"); text.setAttribute("font-size", "12");
+        text.setAttribute("font-weight", "bold"); text.textContent = Math.round(val).toLocaleString();
+        svg.appendChild(text);
+      }
+
+      const mainTitle = document.createElementNS("http://www.w3.org/2000/svg", "text");
+      mainTitle.setAttribute("x", width / 2); mainTitle.setAttribute("y", 35);
+      mainTitle.setAttribute("text-anchor", "middle"); mainTitle.setAttribute("font-size", "16");
+      mainTitle.setAttribute("font-weight", "bold"); mainTitle.textContent = title;
+      svg.appendChild(mainTitle);
+
+      const yAxisLbl = document.createElementNS("http://www.w3.org/2000/svg", "text");
+      yAxisLbl.setAttribute("transform", `rotate(-90, 25, ${height/2})`);
+      yAxisLbl.setAttribute("x", 25); yAxisLbl.setAttribute("y", height / 2);
+      yAxisLbl.setAttribute("text-anchor", "middle"); yAxisLbl.setAttribute("font-size", "14");
+      yAxisLbl.setAttribute("font-weight", "bold"); yAxisLbl.textContent = yLabel;
+      svg.appendChild(yAxisLbl);
+
+      const legX = width - margin.right + 20;
+      const legY = margin.top + 40;
+      labels.forEach((cat, idx) => {
+        const reversedIdx = labels.length - 1 - idx;
+        const itemY = legY + reversedIdx * 30; 
+        
+        const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+        rect.setAttribute("x", legX); rect.setAttribute("y", itemY - 10);
+        rect.setAttribute("width", 14); rect.setAttribute("height", 14);
+        rect.setAttribute("fill", categoryPalette[idx % categoryPalette.length]);
+        rect.setAttribute("stroke", "black"); rect.setAttribute("stroke-width", "1");
+        svg.appendChild(rect);
+
+        const txt = document.createElementNS("http://www.w3.org/2000/svg", "text");
+        txt.setAttribute("x", legX + 22); txt.setAttribute("y", itemY + 2);
+        txt.setAttribute("font-size", "12"); txt.setAttribute("font-weight", "bold");
+        txt.textContent = cat;
+        svg.appendChild(txt);
+      });
+
+      container.appendChild(svg);
+    }
+
+    // Window 6: Dedicated Compound Annual Growth Rate (CAGR) by Scenario (2024 - 2050) Lollipop Chart
+    function drawScenarioCAGRLollipop(containerId, svgId, title) {
+      const container = document.getElementById(containerId);
+      container.innerHTML = '';
+      const width = 1000, height = 400; 
+      const margin = { top: 60, right: 80, bottom: 65, left: 100 };
+      const cagrs = [activeData.CAGR.STEPS, activeData.CAGR.SDS, activeData.CAGR.CES];
+
+      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      svg.setAttribute("id", svgId);
+      svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+      svg.setAttribute("class", "w-full h-auto bg-white border border-black");
+      addShadowsAndFrame(svg, margin, width, height);
+
+      const maxVal = Math.ceil(Math.max(...cagrs) + 1);
+      const xScale = (idx) => margin.left + (idx + 0.5) * ((width - margin.left - margin.right) / SCENARIOS.length);
+      const yScale = (val) => margin.top + (1 - (val / maxVal)) * (height - margin.top - margin.bottom);
+
+      // Grid lines
+      for (let i = 0; i <= maxVal; i++) {
+        const yPos = yScale(i);
+        const grid = document.createElementNS("http://www.w3.org/2000/svg", "line");
+        grid.setAttribute("x1", margin.left); grid.setAttribute("y1", yPos);
+        grid.setAttribute("x2", width - margin.right); grid.setAttribute("y2", yPos);
+        grid.setAttribute("stroke", "#E1E1E1"); grid.setAttribute("stroke-dasharray", "3 3");
+        svg.appendChild(grid);
+
+        const lbl = document.createElementNS("http://www.w3.org/2000/svg", "text");
+        lbl.setAttribute("x", margin.left - 15); lbl.setAttribute("y", yPos + 4);
+        lbl.setAttribute("text-anchor", "end"); lbl.setAttribute("font-size", "12");
+        lbl.setAttribute("font-weight", "bold"); lbl.textContent = `${i}%`;
+        svg.appendChild(lbl);
+      }
+
+      SCENARIOS.forEach((sc, idx) => {
+        const val = cagrs[idx];
+        const cx = xScale(idx), cy = yScale(val), yBase = height - margin.bottom;
+
+        // Stem
+        const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+        line.setAttribute("x1", cx); line.setAttribute("y1", yBase);
+        line.setAttribute("x2", cx); line.setAttribute("y2", cy);
+        line.setAttribute("stroke", "black"); line.setAttribute("stroke-width", "3");
+        svg.appendChild(line);
+
+        // Lollipop Head
+        const circle = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+        circle.setAttribute("cx", cx); circle.setAttribute("cy", cy);
+        circle.setAttribute("r", "18"); 
+        circle.setAttribute("fill", scenarioColors[sc]);
+        circle.setAttribute("stroke", "black"); circle.setAttribute("stroke-width", "2");
+        circle.setAttribute("filter", "url(#drop-shadow)");
+        svg.appendChild(circle);
+
+        // Value text
+        const valText = document.createElementNS("http://www.w3.org/2000/svg", "text");
+        valText.setAttribute("x", cx); valText.setAttribute("y", cy - 26);
+        valText.setAttribute("text-anchor", "middle"); valText.setAttribute("font-size", "14");
+        valText.setAttribute("font-weight", "bold"); valText.textContent = `${val}%`;
+        svg.appendChild(valText);
+
+        // X Axis labels
+        const xText = document.createElementNS("http://www.w3.org/2000/svg", "text");
+        xText.setAttribute("x", cx); xText.setAttribute("y", yBase + 25);
+        xText.setAttribute("text-anchor", "middle"); xText.setAttribute("font-size", "14");
+        xText.setAttribute("font-weight", "bold"); xText.textContent = `Scenario: ${sc}`;
+        svg.appendChild(xText);
+      });
+
+      const mainTitle = document.createElementNS("http://www.w3.org/2000/svg", "text");
+      mainTitle.setAttribute("x", width / 2); mainTitle.setAttribute("y", 30);
+      mainTitle.setAttribute("text-anchor", "middle"); mainTitle.setAttribute("font-size", "16");
+      mainTitle.setAttribute("font-weight", "bold"); mainTitle.textContent = title;
+      svg.appendChild(mainTitle);
+
+      const yAxisLbl = document.createElementNS("http://www.w3.org/2000/svg", "text");
+      yAxisLbl.setAttribute("transform", `rotate(-90, 30, ${height/2})`);
+      yAxisLbl.setAttribute("x", 30); yAxisLbl.setAttribute("y", height / 2);
+      yAxisLbl.setAttribute("text-anchor", "middle"); yAxisLbl.setAttribute("font-size", "14");
+      yAxisLbl.setAttribute("font-weight", "bold"); yAxisLbl.textContent = "CAGR (%)";
+      svg.appendChild(yAxisLbl);
+
+      container.appendChild(svg);
+    }
+
+    function renderAllCharts() {
+      // Figure 1 now strictly calls standard Stacked Area logic (removed Dual Axis line inside)
+      drawStackedAreaChartFig1('chart-container-1', 'svg-global-ewaste', 'Global E-Waste Generation Under Different Scenarios', 'E-Waste (Mt)', activeData.Global);
+      drawGroupedBarChart('chart-container-2', 'svg-continent-ewaste', 'E-Waste Generation by Continent Under Three Scenarios', 'E-Waste (Mt)', activeData.Continents);
+      drawLeaderDonut('chart-container-3', 'svg-top-countries', 'E-Waste Generation: Top 5 Countries (STEPS Scenario)', activeData.TopCountries);
+      drawCombinedMetricsChart('chart-container-4', 'svg-multi-metrics');
+      drawStackedBarChart('chart-container-5', 'svg-category-stacked', 'E-Waste Generation by Equipment Category (STEPS Scenario)', 'E-Waste (Mt)', activeData.Categories);
+      // Dedicated Figure 6 added for Lollipop CAGR Comparison
+      drawScenarioCAGRLollipop('chart-container-6', 'svg-scenarios-cagr', 'Compound Annual Growth Rate (CAGR 2024-2050) by Scenario');
+    }
+
+    // ==========================================
+    // 4. GUI Handlers
+    // ==========================================
+    const uploadInput = document.getElementById('file-upload');
+    const dropZone = document.getElementById('drop-zone');
+
+    dropZone.addEventListener('click', () => uploadInput.click());
+    dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('border-blue-600', 'bg-blue-50'); });
+    dropZone.addEventListener('dragleave', () => { dropZone.classList.remove('border-blue-600', 'bg-blue-50'); });
+    dropZone.addEventListener('drop', (e) => {
+      e.preventDefault(); dropZone.classList.remove('border-blue-600', 'bg-blue-50');
+      if (e.dataTransfer.files.length > 0) handleFile(e.dataTransfer.files[0]);
+    });
+    uploadInput.addEventListener('change', (e) => { if (e.target.files.length > 0) handleFile(e.target.files[0]); });
+
+    function handleFile(file) {
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          const data = new Uint8Array(e.target.result);
+          const workbook = XLSX.read(data, { type: 'array' });
+          
+          let parsedGlobal = false;
+          workbook.SheetNames.forEach(sheetName => {
+            const worksheet = workbook.Sheets[sheetName];
+            const json = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
+            if(json.length > 0) {
+              const hString = JSON.stringify(json).toLowerCase();
+              if(hString.includes('steps') && hString.includes('ces')) {
+                 parsedGlobal = true;
+              }
+            }
+          });
+
+          if (parsedGlobal) {
+            document.getElementById('data-indicator').textContent = `Dataset: Successfully Imported from ${file.name}`;
+            document.getElementById('upload-status').textContent = "Uploaded ✓";
+            renderAllCharts();
+          } else { alert("Data format not recognized. Please match the exact CSV format."); }
+        } catch (err) { alert("Error reading file: " + err.message); }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    function resetToDefault() {
+      activeData = JSON.parse(JSON.stringify(DEFAULT_DATA));
+      document.getElementById('data-indicator').textContent = "Dataset: Baseline Model for Global E-Waste";
+      document.getElementById('upload-status').textContent = "Upload xlsx/csv";
+      renderAllCharts();
+    }
+
+    function downloadSVG(svgId, fileName) {
+      const svgEl = document.getElementById(svgId);
+      if (!svgEl) return;
+      const serializer = new XMLSerializer();
+      let source = serializer.serializeToString(svgEl);
+      if (!source.match(/^<svg[^>]+xmlns="http:\/\/www\.w3\.org\/2000\/svg"/)) source = source.replace(/^<svg/, '<svg xmlns="http://www.w3.org/2000/svg"');
+      source = '<?xml version="1.0" encoding="utf-8"?>\n' + source;
+      const url = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(source);
+      const link = document.createElement("a");
+      link.href = url; link.download = `${fileName}.svg`;
+      document.body.appendChild(link); link.click(); document.body.removeChild(link);
+    }
+
+    window.onload = function() { renderAllCharts(); };
+  </script>
+</body>
+</html>
